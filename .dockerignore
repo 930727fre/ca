@@ -1,0 +1,6 @@
+.git
+.venv
+out
+build
+**/__pycache__
+files.zip

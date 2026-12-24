@@ -1,0 +1,12 @@
+[project]
+name = "conv-accel"
+version = "1.0.0"
+description = "VGG-16 conv1 accelerator: parameterized RTL, Verilator simulation, Python golden model and analysis"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "matplotlib>=3.8",
+]
+
+[tool.uv]
+package = false

@@ -1,0 +1,8 @@
+# 固定換行格式：.sh 一律 LF（容器裡的 bash 才能執行），Windows 腳本一律 CRLF
+*.sh   text eol=lf
+*.py   text eol=lf
+*.v    text eol=lf
+*.sv   text eol=lf
+Dockerfile text eol=lf
+*.bat  text eol=crlf
+*.ps1  text eol=crlf
