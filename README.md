@@ -24,10 +24,7 @@ cd ~/M153040029_source_code
 ./demo.sh
 ```
 
-**Windows**：雙擊 `install_docker_windows.bat` 安裝 Docker Desktop，再雙擊 `run_docker.bat`，
-詳細步驟見 [`STEP_BY_STEP_WINDOWS.md`](STEP_BY_STEP_WINDOWS.md)。
-
-跑完後用瀏覽器打開 `out/report.html`。給第一次使用的人看的完整教學（含安裝 Docker、每一步的預期畫面）在
+跑完後用瀏覽器打開 `out/report.html`。給老師的完整教學（從 Windows 用 SSH 連線、每一步的預期畫面）在
 [`STEP_BY_STEP.md`](STEP_BY_STEP.md)。
 
 在 Docker 裡只跑某一個腳本：`./run_docker.sh scripts/02_rtl_sim.py --icp 2 --ocp 2`
@@ -99,4 +96,3 @@ out/        所有產出（不進 git）
 
 面積與 timing 的實際數字（0.95 ns、56,577.7 µm²）來自原本 HW5 用 Design Compiler 的合成結果；
 這裡的 Yosys 數字是 generic CMOS 閘的估算，用來比較不同平行度的**相對**成本。
-# ca

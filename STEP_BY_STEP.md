@@ -1,136 +1,136 @@
-# VGG-16 conv1 加速器：一步一步重現（Ubuntu）
+# VGG-16 conv1 加速器：一步一步重現
 
-這份文件帶你在一台 Ubuntu 電腦上，從零開始跑出這個專案的全部結果。
-**使用 Windows 的話，請改看 [`STEP_BY_STEP_WINDOWS.md`](STEP_BY_STEP_WINDOWS.md)**。
+這份文件帶您從自己的 Windows 電腦，透過 SSH 連到報告人（莊翔鈞）的 Ubuntu 電腦，在上面跑出這個專案的全部結果。
+執行環境（Docker、模擬器、合成工具）都已經在那台電腦上準備好，您的電腦**只需要 SSH**，不用安裝其他東西。
 每一步都附上**應該會看到的畫面**，可以逐行對照。不需要懂 Verilog 或 Python。
 
----
-
-## 0. 你會得到什麼
-
-跑完之後，`out/` 資料夾裡會有：
-
-- 用 Python 和用 Verilog 硬體各算一次的 VGG-16 前兩層輸出（128 張貓的 feature map 圖片），並自動跟標準答案比對
-- 合成出來的電路（netlist），以及用它再模擬一次的結果
-- 效能分析的圖表
-- 一頁整理好的報告：`out/report.html`
+> 下面所有 `灰底的指令`，都是**複製後貼上，按 Enter 執行**。
+> 第 1、2、3、6 節在**您自己的 Windows PowerShell** 執行；第 4、5 節在**連線後的報告人電腦**上執行。
+> 打開 PowerShell 的方法：在開始選單搜尋「PowerShell」，點開即可。
 
 **需要的時間**
 
 | 項目 | 時間 |
 |---|---|
-| 安裝 Docker（只有第一次） | 約 5 分鐘 |
-| 建立執行環境（只有第一次） | 約 3–10 分鐘，看網路速度 |
-| 跑完全部 7 個步驟 | 約 25 分鐘（測試機：AMD Ryzen 5 3600） |
-
-**需要的東西**
-
-- 一台 Ubuntu 電腦，可以連上網路
-- 硬碟空間：至少 3 GB 空閒空間（執行環境約 1.2 GB，加上執行時的暫存檔和輸出）
-- 一個終端機（Terminal）：按 `Ctrl` + `Alt` + `T` 打開
-
-> 下面所有 `灰底的指令`，都是**複製後貼到終端機，按 Enter 執行**。
-> 在終端機裡貼上要用 `Ctrl` + `Shift` + `V`（不是 `Ctrl` + `V`）。
+| 安裝 SSH、產生金鑰（只有第一次） | 約 5 分鐘 |
+| 跑完全部 7 個步驟 | 約 25 分鐘 |
 
 ---
 
-## 1. 安裝 Docker
+## 1. 確認有 SSH（只有第一次）
 
-Docker 是一個「裝好所有工具的盒子」。這個專案需要的模擬器、合成工具、Python 都裝在盒子裡，
-所以你的電腦只要裝 Docker 就好，不用另外裝其他東西。
+在 PowerShell 輸入：
 
-### 1-1 檢查是不是已經裝過
-
-```bash
-docker --version
+```powershell
+ssh -V
 ```
 
-- 看到類似 `Docker version 29.8.2, build ...`：已經裝好了，**直接跳到 1-4**。
-- 看到 `docker: command not found` 或 `Command 'docker' not found`：繼續 1-2。
+- 看到類似 `OpenSSH_for_Windows_9.5p1, ...`：已經有了，**直接跳到第 2 節**。
+- 看到 `無法辨識 'ssh' 詞彙` 或 `is not recognized`：需要安裝，繼續下面的步驟。
 
-### 1-2 安裝
+**安裝 OpenSSH 用戶端**
 
-```bash
-sudo apt update && sudo apt install -y docker.io
+1. 在開始選單搜尋「PowerShell」，按右鍵選「**以系統管理員身分執行**」
+2. 輸入下面這行，等一兩分鐘：
+
+   ```powershell
+   Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0
+   ```
+
+   最後看到 `RestartNeeded : False` 就是裝好了。
+
+3. **關掉這個視窗，重新打開一個一般的 PowerShell**，再輸入一次 `ssh -V` 確認。
+
+> 也可以用設定介面安裝：**設定 → 應用程式 → 選用功能 → 新增功能**，搜尋「OpenSSH 用戶端」。
+
+---
+
+## 2. 產生登入用的金鑰（只有第一次）
+
+金鑰是一對檔案：**私鑰**留在您的電腦上，**公鑰**寄給報告人。之後登入就不需要密碼。
+
+**2-1 產生金鑰**
+
+```powershell
+ssh-keygen -t ed25519 -C "teacher-ca-demo"
 ```
 
-會要求輸入你的電腦登入密碼。輸入時畫面**不會顯示任何字**，這是正常的，打完按 Enter 即可。
+接下來會問三個問題（存檔位置、密碼、再輸入一次密碼），**全部直接按 Enter** 即可。
 
-### 1-3 讓目前的帳號可以使用 Docker
+**2-2 顯示公鑰**
 
-```bash
-sudo usermod -aG docker $USER
+```powershell
+type $HOME\.ssh\id_ed25519.pub
 ```
 
-**接著登出再登入**（或直接重新開機），這個設定才會生效。
-
-### 1-4 確認 Docker 可以用
-
-```bash
-docker run --rm hello-world
-```
-
-應該會看到（中間還有幾行說明文字）：
+會印出一行以 `ssh-ed25519` 開頭的文字，例如：
 
 ```text
-Hello from Docker!
-This message shows that your installation appears to be working correctly.
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...（很長的一串）... teacher-ca-demo
 ```
 
-如果看到 `permission denied ... docker.sock`，代表 1-3 還沒生效：請登出再登入，或重新開機後再試一次。
+請把**這一整行**複製，寄給報告人。報告人加入後會通知您，就可以進行下一步。
+
+> `$HOME\.ssh\` 資料夾裡另一個**沒有 `.pub` 的檔案（`id_ed25519`）是私鑰，請不要寄出或分享**。
 
 ---
 
-## 2. 下載專案
+## 3. 連線
 
-1. 從 Google Drive 下載 `M153040029_source_code.zip`，存到「下載」資料夾（`~/Downloads`）
-2. 解壓縮到家目錄：
+報告人會提供一組**連線位址和 port**（例如 `0.tcp.jp.ngrok.io` 和 `15017`），每次可能不同。在 PowerShell 輸入：
 
-```bash
-cd ~ && unzip -o ~/Downloads/M153040029_source_code.zip
+```powershell
+ssh -p <port> teacher@<連線位址>
 ```
 
-3. 確認檔案都在：
+例如 port 是 `15017` 時：
 
-```bash
-ls ~/M153040029_source_code
+```powershell
+ssh -p 15017 teacher@0.tcp.jp.ngrok.io
 ```
 
-應該會看到這些檔案和資料夾（排列順序可能不同）：
+第一次連線會問：
 
 ```text
-Dockerfile  README.md  STEP_BY_STEP.md  STEP_BY_STEP_WINDOWS.md  data  demo.sh  install_docker_windows.bat
-install_docker_windows.ps1  legacy  pyproject.toml  rtl  run_docker.bat  run_docker.ps1  run_docker.sh  scripts  tb  uv.lock
+Are you sure you want to continue connecting (yes/no/[fingerprint])?
 ```
 
-（`.bat`、`.ps1` 是 Windows 用的，在 Ubuntu 上不需要理會。）
+輸入 `yes` 按 Enter。看到提示字元變成 `teacher@2604-vlsi-1080ti:~$`，就代表已經連進報告人的電腦了。
+**第 4、5 節的指令都在這裡執行。**
 
 ---
 
-## 3. 一鍵執行
+## 4. 下載程式碼並執行
+
+**4-1 下載程式碼**
 
 ```bash
-cd ~/M153040029_source_code && ./run_docker.sh 2>&1 | tee run.log
+git clone https://github.com/930727fre/ca.git M153040029_source_code
 ```
 
-這一行會做兩件事：
+如果出現 `already exists and is not an empty directory`，代表程式碼已經在了，直接做 4-2 即可。
 
-1. **建立執行環境**（只有第一次）：下載 Ubuntu、安裝模擬器 Verilator、合成工具 Yosys 和 Python 套件。
-   畫面會跑很多 `#1`、`#2`…開頭的行，每一段結束時會顯示 `DONE`。建好之後會自動接著開始步驟 1，不用做任何事。
-   第二次以後這步只要幾秒。
-2. **依序跑 7 個步驟**，每一步開頭都有一行 `==== 第幾步/7 ... ====` 的標題。
+**4-2 一鍵執行**
 
-全部畫面同時會存到 `run.log`，之後可以再打開來看。
+```bash
+cd ~/M153040029_source_code
+nohup ./run_docker.sh > run.log 2>&1 &
+tail -f run.log
+```
 
-> **怎麼判斷結果對不對**：下面每一步附的畫面是我們實際跑出來的。
+這三行依序是：進入專案資料夾、在背景開始執行全部 7 個步驟、即時顯示進度。
+每一步開頭都有一行 `==== 第幾步/7 ... ====` 的標題，最後一行 `all steps done in ... s` 就是**全部完成**了，
+按 `Ctrl` + `C` 離開進度畫面。
+
+> **程式是在背景執行的**：按 `Ctrl` + `C`、關掉視窗，甚至網路斷線，都**不會**中斷執行。
+> 重新連線（第 3 節）後，用下面這行就能接著看進度：
+>
+> ```bash
+> tail -f ~/M153040029_source_code/run.log
+> ```
+
+> **怎麼判斷結果對不對**：下面每一步附的畫面是實際跑出來的。
 > 括號裡的秒數（例如 `(41.9 s)`）每次都會有一點差異，**其他數字應該完全一樣**。
-
-> **跑的時候不要關掉終端機。** 如果是用 SSH 連到這台電腦，請改用第 7 節「SSH 斷線怎麼辦」的指令，
-> 斷線也不會中斷。
-
-下面一步一步說明每個步驟在做什麼、會看到什麼。
-
----
 
 ### 步驟 1/7：Python 標準答案（約 1 秒）
 
@@ -289,31 +289,7 @@ all steps done in 1397 s. Open out/report.html in a browser.
 
 ---
 
-## 4. 看結果
-
-### 4-1 打開報告
-
-```bash
-xdg-open ~/M153040029_source_code/out/report.html
-```
-
-會用瀏覽器打開一頁報告，裡面有：驗證結果（全部 PASS）、效能表格與圖、pipeline 時序圖、合成結果、128 張 feature map。
-
-### 4-2 輸出的檔案在哪裡
-
-| 資料夾 / 檔案 | 內容 |
-|---|---|
-| `out/report.html` | 整理好的報告（單一檔案，可以直接寄給別人） |
-| `out/golden/` | 步驟 1：Python 算出的 128 張圖 |
-| `out/rtl_4x4/` | 步驟 2：Verilog 硬體算出的 128 張圖，和模擬紀錄 `sim.log` |
-| `out/figs/` | 所有圖表 |
-| `out/synth/` | 步驟 5：合成結果，包含電路檔 `CONV_TOP_syn.v` |
-| `out/gate_4x4/` | 步驟 6：合成後電路算出的圖 |
-| `run.log` | 整個執行過程的畫面紀錄 |
-
----
-
-## 5. 進階：只跑某一步、或換成別的平行度
+## 5. 只跑某一步、或換成別的平行度（選做）
 
 `./run_docker.sh` 後面接腳本名稱，就只跑那一個腳本。例如：
 
@@ -329,82 +305,67 @@ cd ~/M153040029_source_code && ./run_docker.sh scripts/02_rtl_sim.py --icp 2 --o
 cd ~/M153040029_source_code && ./run_docker.sh scripts/02_rtl_sim.py --quick
 ```
 
-**post-sim 只跑 layer 1**（編譯約 6 分鐘 + 模擬約 1 分鐘）：
-
-```bash
-cd ~/M153040029_source_code && ./run_docker.sh scripts/06_gate_sim.py --l1
-```
-
 **跳過最久的 post-sim，只跑其他步驟**（約 3 分鐘）：
 
 ```bash
 cd ~/M153040029_source_code && GATE=0 ./run_docker.sh
 ```
 
-每個步驟都可以單獨重跑，結果會覆蓋 `out/` 裡對應的部分。
+結束連線：
+
+```bash
+exit
+```
 
 ---
 
-## 6. 檔案說明
+## 6. 下載報告到自己的電腦
+
+全部跑完後，在**您自己的 Windows PowerShell**（不是在報告人的電腦上）輸入，`<port>` 和 `<連線位址>` 和第 3 節相同：
+
+```powershell
+scp -P <port> teacher@<連線位址>:M153040029_source_code/out/report.html $HOME\Desktop\
+```
+
+注意：`scp` 指定 port 用的是**大寫的 `-P`**（`ssh` 是小寫的 `-p`）。
+
+完成後，桌面上會出現 `report.html`，雙擊就會用瀏覽器打開。報告裡有：驗證結果、效能表格與圖、pipeline 時序圖、合成結果、128 張 feature map。
+
+報告人電腦上 `~/M153040029_source_code/` 裡的其他輸出：
 
 | 資料夾 / 檔案 | 內容 |
 |---|---|
-| `rtl/` | 加速器的 Verilog（逐行中文註解） |
-| `tb/tb_conv.sv` | testbench：餵資料、收結果、自我檢查、統計 cycle 與記憶體存取 |
-| `scripts/` | 7 個步驟的 Python 腳本，`01_` 到 `07_` |
-| `data/` | 輸入的貓圖、weight、bias、標準答案的 checksum |
-| `legacy/` | 原本 HDL 作業的版本（只供對照，不會執行） |
-| `run_docker.sh` | 一鍵執行（在 Docker 裡） |
-| `run_docker.bat` / `run_docker.ps1` | Windows 版的一鍵執行 |
-| `install_docker_windows.bat` / `.ps1` | Windows 版的 Docker 安裝腳本 |
-| `demo.sh` | 7 個步驟依序執行，`run_docker.sh` 會在 Docker 裡呼叫它 |
-| `Dockerfile` | 執行環境的設定：Ubuntu 24.04 + Verilator + Yosys + Python |
+| `out/report.html` | 整理好的報告（單一檔案，可以直接寄給別人） |
+| `out/golden/` | 步驟 1：Python 算出的 128 張圖 |
+| `out/rtl_4x4/` | 步驟 2：Verilog 硬體算出的 128 張圖，和模擬紀錄 `sim.log` |
+| `out/figs/` | 所有圖表 |
+| `out/synth/` | 步驟 5：合成結果，包含電路檔 `CONV_TOP_syn.v` |
+| `out/gate_4x4/` | 步驟 6：合成後電路算出的圖 |
+| `run.log` | 整個執行過程的畫面紀錄 |
 
 ---
 
 ## 7. 常見問題
 
-**`permission denied while trying to connect to the Docker daemon socket`**
+**`Permission denied (publickey)`**
 
-目前帳號還沒有 Docker 權限。做第 1-3 步，然後**登出再登入**。
+報告人那邊還沒加入您的公鑰，或寄出的不是 `.pub` 那個檔案。請確認第 2-2 節的內容已經寄出，並等報告人通知完成。
 
-**`unzip: command not found` 或 `Command 'unzip' not found`**
+**`Connection refused`、`Connection timed out` 或 `Could not resolve hostname`**
 
-這台電腦沒有解壓縮工具，裝起來再重新執行第 2 節：
+連線位址或 port 打錯，或是連線通道已經關閉、位址已經更換。請向報告人確認最新的位址和 port。
 
-```bash
-sudo apt install -y unzip
-```
+**`WARNING: UNPROTECTED PRIVATE KEY FILE!`**
 
-**`bash: ./run_docker.sh: Permission denied`**
+私鑰檔案的權限太寬鬆，Windows 的 SSH 會拒絕使用。在 PowerShell 執行下面這行修正後再連線：
 
-執行權限在解壓縮時遺失了，補上即可：
-
-```bash
-cd ~/M153040029_source_code && chmod +x run_docker.sh demo.sh
-```
-
-**建立環境時卡住或出現網路錯誤（`Temporary failure resolving`、`connection timed out`）**
-
-第一次建立需要下載套件。確認網路正常後，重新執行第 3 節的指令即可，已經下載的部分不會重來。
-
-**SSH 斷線怎麼辦**
-
-用 SSH 連線時，建議改用下面這行，在背景執行，斷線也不會中斷：
-
-```bash
-cd ~/M153040029_source_code && nohup ./run_docker.sh > run.log 2>&1 &
-```
-
-隨時用這行查看進度（按 `Ctrl` + `C` 只會停止查看，不會中斷執行）：
-
-```bash
-cd ~/M153040029_source_code && tail -f run.log
+```powershell
+icacls "$HOME\.ssh\id_ed25519" /inheritance:r /grant:r "$($env:USERNAME):R"
 ```
 
 **跑到一半想停下來**
 
-按 `Ctrl` + `C`。如果是用 `nohup` 在背景執行的，用這行停止：
+連線後執行：
 
 ```bash
 docker stop $(docker ps -q --filter ancestor=conv-accel)
@@ -412,8 +373,11 @@ docker stop $(docker ps -q --filter ancestor=conv-accel)
 
 **我想重新跑一次乾淨的**
 
+連線後執行：
+
 ```bash
-cd ~/M153040029_source_code && rm -rf out && ./run_docker.sh 2>&1 | tee run.log
+cd ~/M153040029_source_code && rm -rf out && nohup ./run_docker.sh > run.log 2>&1 &
+tail -f ~/M153040029_source_code/run.log
 ```
 
 ---
@@ -422,3 +386,4 @@ cd ~/M153040029_source_code && rm -rf out && ./run_docker.sh 2>&1 | tee run.log
 
 - post-sim 是「零延遲」的模擬：驗證合成後的電路功能正確，不包含閘的延遲時間（timing）。
 - 核心的 Verilog 改寫自 HDL 課的 HW5；這次新做的部分是平行度參數化、開源工具流程、分析與 Docker。
+- 想在自己的 Ubuntu 電腦上執行的話，見 `README.md` 的「快速開始」。
