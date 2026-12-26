@@ -385,5 +385,4 @@ tail -f ~/M153040029_source_code/run.log
 ## 附註
 
 - post-sim 是「零延遲」的模擬：驗證合成後的電路功能正確，不包含閘的延遲時間（timing）。
-- 核心的 Verilog 改寫自 HDL 課的 HW5；這次新做的部分是平行度參數化、開源工具流程、分析與 Docker。
 - 想在自己的 Ubuntu 電腦上執行的話，見 `README.md` 的「快速開始」。

@@ -1,9 +1,8 @@
 # conv-accel：VGG-16 conv1 加速器（計算機結構 Bonus Demo）
 
-把 HDL HW5 的 CNN 卷積加速器改成**平行度可調**（ICP × OCP），整套流程換成開源工具：
+把CNN 卷積加速器改成**平行度可調**（ICP × OCP），整套流程換成開源工具：
 Verilator 模擬、Python golden model、Yosys 合成，並用 Docker 包成可在任何 Ubuntu 上重現的環境。
 
-- 核心 Verilog 來自 HDL HW5（原始檔保留在 `legacy/`）
 - 這次新做的：參數化 RTL、平衡加法樹、參數化 testbench、Python 腳本、分析與圖、Docker
 
 ## 快速開始
@@ -70,7 +69,6 @@ rtl/        參數化 RTL：CONV_TOP（ICP, OCP）、Ctrl、LineBuffer、PEGroup
 tb/         參數化 testbench（-DICP= -DOCP=），自我檢查並統計 cycle 與記憶體存取
 data/       cat224.bmp、conv1/conv2 的 kernel 與 bias、原作業的 golden checksum
 scripts/    01–07 七個步驟；cav.py、sim.py 是共用函式
-legacy/     原本 HW5 的 RTL、testbench 與 VCS／DC 腳本（只供對照）
 out/        所有產出（不進 git）
 ```
 
@@ -94,5 +92,4 @@ out/        所有產出（不進 git）
 | post-sim：Yosys netlist 4 × 4 | 兩層各一組，8 / 8，testbench PASS（編譯 386 s、模擬 1182 s） | Docker |
 | Docker 一鍵重現 | 全部步驟通過 | Ubuntu 24.04 主機 |
 
-面積與 timing 的實際數字（0.95 ns、56,577.7 µm²）來自原本 HW5 用 Design Compiler 的合成結果；
 這裡的 Yosys 數字是 generic CMOS 閘的估算，用來比較不同平行度的**相對**成本。
